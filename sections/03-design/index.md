@@ -6,94 +6,134 @@ nav_order: 4
 
 # Design
 
-This chapter explains the strategies used to meet the requirements identified in the analysis. 
 
-Ideally, the design should be the same, regardless of the technological choices made during the implementation phase.
+This section describes the architecture and main design decisions of AccessClue. The system was designed to support a simple workflow in which a user submits a webpage URL, the application analyses selected accessibility aspects of that webpage, and the results are returned through a graphical web interface.
 
-> You can re-order the sections as you prefer, but all the sections must be present in the end
+## Architecture
 
-## Architecture 
+AccessClue follows a **client-server architecture** that separates the graphical user interface from the accessibility-analysis logic.
 
-- Which architectural style (e.g. layered, object-based, event-based, shared dataspace)? Why? Why not the others?
-- Provide details about the actual architecture (e.g. N-tier, hexagonal, etc.) you are going to adopt. Motivate your choice.
-- Provide a high-level overview of the architecture, possibly with a diagram
-- Describe the responsibilities of each architectural component
+The system consists of two main layers:
 
-> UML Components diagrams are welcome here
+- **Web interface:** provides the interaction with the user. It allows a webpage URL to be submitted and presents the results of the analysis.
+- **Backend application:** receives the analysis request, retrieves the target webpage, performs the accessibility checks, calculates the corresponding evaluations, and generates improvement suggestions.
 
-## Infrastructure (mostly applies to distributed systems)
+Within the backend, the main responsibilities are further separated into:
 
-- Are there **infrastructural components** that need to be introduced? Which and **how many** of each?
-    - e.g. **clients**, **servers**, **load balancers**, **caches**, **databases**, **message brokers**, **queues**, **workers**, **proxies**, **firewalls**, **CDNs**, etc.
-- How do components **distribute** over the network? **Where** are they located?
-    - e.g. do servers / brokers / databases / etc. sit on the same machine? on the same network? on the same datacenter? on the same continent?
-- How do components **find** each other?
-    - How to **name** components?
-    - e.g. **DNS**, **service discovery**, **load balancing**, etc.
+- webpage content analysis;
+- score and risk calculation;
+- suggestion generation;
+- API and request handling.
 
-> UML deployment diagrams are welcome here
+This separation keeps the main responsibilities of the application distinct and makes the system easier to understand and maintain.
+
+A more complex architecture, such as microservices or an event-driven architecture, was not necessary for the current scope of AccessClue. The application has a single main workflow, does not require persistent application state, and does not contain independently deployable services.
+
+### Architectural Overview
+
+The following component diagram provides a high-level representation of the main components of AccessClue and their interactions.
+
+![AccessClue architectural overview](../../pictures/architecture-diagram.png)
+
+*Figure 1 – AccessClue architectural overview.*
+
+The web interface sends the submitted URL to the backend application. The backend retrieves the target webpage and performs the supported image, link, and readability analyses. The resulting information is used to calculate scores and risk levels and to generate improvement suggestions before the complete result is returned to the web interface.
+
+## Infrastructure
+
+AccessClue requires only a limited infrastructure.
+
+The main runtime components are:
+
+- a **web browser**, used to access the graphical interface;
+- an **application server**, responsible for serving the application and executing the analysis;
+- an **Internet connection**, required to retrieve the webpage selected by the user.
+
+The browser communicates with the backend through HTTP. The backend also communicates through HTTP with the external webpage submitted for analysis.
+
+The current version does not require a database, message broker, queue, cache, or other dedicated data-storage infrastructure because analyses are performed on demand and their results are not persistently stored.
+
+The application can currently be executed locally, with the frontend and backend running on the same machine. A dedicated production infrastructure is therefore not required for the current version.
 
 ## Modelling
 
-### Domain driven design (DDD) modelling
+### Domain Modelling
 
-- Which are the bounded contexts of your domain? 
-- Which are domain concepts (entities, value objects, aggregates, etc.) for each context?
-- Are there repositories, services, or factories for each/any domain concept?
-- What are the relavant domain events in each context?
+The central domain concept of AccessClue is the **accessibility analysis** of a webpage.
 
-> Context map diagrams are welcome here
+An accessibility analysis is associated with a target URL and consists of three main analysis areas:
 
-### Object-oriented modelling
+- image accessibility;
+- link accessibility;
+- text readability.
 
-- What are the main data types (e.g. classes) of the system?
-- What are the main attributes and methods of each data type?
-- How do data types relate to each other?
+Each area produces information about the detected issues and contributes to the category-specific and overall evaluation of the webpage. Improvement suggestions are generated based on the results of these analyses.
 
-> UML class diagrams are welcome here
+Because the application has a limited domain and a single principal workflow, a more complex Domain-Driven Design decomposition into multiple bounded contexts was not necessary.
 
-### In case of a distributed system
+### Object-Oriented Modelling
 
-- How do the domain concepts map to the architectural or infrastuctural components?
-    + i.e. which architectural/component is responsible for which domain concept?
-    + are there data types which are required onto multiple components? (e.g. messages being exchanged between components)
+AccessClue does not require a complex object-oriented domain model. The application mainly processes structured data through specialised analysis and evaluation functions.
 
-- What are the domain concepts or data types which represent the state of the distributed system?
-    + e.g. state of a video game on central server, while inputs/representations on clients
-    + e.g. where to store messages in an instant-messaging app? for how long?
+The main information handled during an analysis includes:
 
-- Are there domain concepts or data types which represent messages being exchanged between components?
-    + e.g. messages between clients and servers, messages between servers, messages between clients
+- the target URL;
+- the retrieved webpage content;
+- image-analysis results;
+- link-analysis results;
+- readability-analysis results;
+- category scores and risk levels;
+- improvement suggestions;
+- the overall analysis result.
+
+These elements exist for the duration of the analysis and are used to construct the result returned to the user.
+
+### Distributed-System Modelling
+
+AccessClue is not composed of multiple independently managed services and therefore does not require a distributed domain model.
+
+Network communication occurs in two places: between the browser and the application backend, and between the backend and the external webpage being analysed. No application state is distributed across different services.
 
 ## Interaction
 
-- How do components *communicate*? *When*? *What*?
+The main system interaction begins when the user submits a webpage URL through the graphical interface.
 
-- Which **interaction patterns** do they enact?
+The workflow is:
 
-> UML sequence diagrams are welcome here
+1. The user enters the URL of a webpage.
+2. The web interface sends an analysis request to the backend.
+3. The backend retrieves the target webpage.
+4. The webpage content is analysed for image accessibility, link accessibility, and text readability.
+5. The results of the individual analyses are evaluated.
+6. Category scores and risk levels are calculated.
+7. An overall evaluation is produced.
+8. Improvement suggestions are generated based on the detected issues.
+9. The complete analysis result is returned to the web interface.
+10. The results are presented to the user.
+
+The interaction follows a synchronous **request-response pattern**: each analysis is explicitly initiated by the user, and the corresponding result is returned when the processing of that request is complete.
+
+The following sequence diagram represents the interaction between the main components during an accessibility analysis.
+
+![AccessClue analysis sequence](../../pictures/sequence-diagram.png)
+
+*Figure 2 – AccessClue analysis sequence.*
 
 ## Behaviour
 
-- How does **each** component *behave* individually (e.g., in *response* to *events* or messages)?
-    + Some components may be *stateful*, others *stateless*
+AccessClue is **stateless with respect to its users**. Each analysis request is processed independently and does not depend on previous analyses.
 
-- Which components are in charge of updating the **state** of the system? *When*? *How*?
+When a request is received, the application retrieves the specified webpage, performs the supported analyses, evaluates the results, generates the corresponding suggestions, and returns the complete result to the user.
 
-> UML state diagrams or activity diagrams are welcome here
+The current version does not maintain user sessions, user profiles, or a persistent history of previous analyses.
 
-## Data-related aspects (in case persistent storage is needed)
+## Data-related Aspects
 
-- Is there any data that needs to be stored?
-    - *What* data? *Where*? *Why*?
+AccessClue does not require persistent application storage in its current version.
 
-- How should **persistent data** be **stored**? Why?
-    - e.g., relations, documents, key-value, graph, etc.
+The URL submitted by the user and the webpage content retrieved during the analysis are processed as part of the request. The resulting analysis data is then used to construct the response presented through the web interface.
 
-- Which components perform queries on the database?
-    - *When*? *Which* queries? *Why*?
-    - Concurrent read? Concurrent write? Why?
+No database is used to store user accounts, submitted URLs, or previous analysis results. Consequently, the current architecture does not require a persistent data model.
 
-- Is there any data that needs to be shared between components?
-    - *Why*? *What* data?
+The data exchanged between the frontend and backend consists of the analysis request and the structured analysis result returned by the application.
 
